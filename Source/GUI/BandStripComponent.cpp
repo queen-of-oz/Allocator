@@ -1,0 +1,196 @@
+#include "BandStripComponent.h"
+#include "VintagePedalLookAndFeel.h"
+#include "../PluginProcessor.h"
+
+namespace
+{
+    class ChildEditorWindow : public juce::DocumentWindow
+    {
+    public:
+        ChildEditorWindow (const juce::String& name, std::function<void()> onCloseIn)
+            : DocumentWindow (name, juce::Colours::darkgrey, juce::DocumentWindow::closeButton),
+              onClose (std::move (onCloseIn))
+        {
+        }
+
+        void closeButtonPressed() override
+        {
+            if (onClose != nullptr)
+                onClose();
+        }
+
+    private:
+        std::function<void()> onClose;
+    };
+
+    // Starting directory for the "Browse..." file chooser -- just a
+    // reasonable default per platform; the user can navigate anywhere.
+    juce::File getDefaultPluginBrowseFolder()
+    {
+       #if JUCE_WINDOWS
+        return juce::File ("C:\\Program Files\\Common Files\\VST3");
+       #elif JUCE_MAC
+        return juce::File ("/Library/Audio/Plug-Ins");
+       #else
+        return juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+       #endif
+    }
+}
+
+BandStripComponent::BandStripComponent (MultibandFuzzSplitterProcessor& processor, int bandIndexIn)
+    : processorRef (processor), bandIndex (bandIndexIn),
+      muteAttachment (processor.apvts, Params::bandID (bandIndex, "mute"), muteButton),
+      soloAttachment (processor.apvts, Params::bandID (bandIndex, "solo"), soloButton),
+      distTypeAttachment (processor.apvts, Params::bandID (bandIndex, "distType"), distTypeCombo),
+      driveAttachment (processor.apvts, Params::bandID (bandIndex, "drive"), driveSlider),
+      levelAttachment (processor.apvts, Params::bandID (bandIndex, "level"), levelSlider),
+      dryWetAttachment (processor.apvts, Params::bandID (bandIndex, "dryWet"), dryWetSlider),
+      loopModeAttachment (processor.apvts, Params::bandID (bandIndex, "loopMode"), loopModeCombo),
+      stockEffectAttachment (processor.apvts, Params::bandID (bandIndex, "stockEffect"), stockEffectCombo),
+      loopMixAttachment (processor.apvts, Params::bandID (bandIndex, "loopMix"), loopMixSlider)
+{
+    titleLabel.setText ("Band " + juce::String (bandIndex + 1), juce::dontSendNotification);
+    titleLabel.setJustificationType (juce::Justification::centred);
+    titleLabel.setFont (juce::Font (juce::FontOptions (16.0f, juce::Font::bold)));
+    addAndMakeVisible (titleLabel);
+
+    addAndMakeVisible (muteButton);
+    addAndMakeVisible (soloButton);
+
+    distTypeCombo.addItemList (Params::distortionTypeChoices, 1);
+    addAndMakeVisible (distTypeCombo);
+
+    driveLabel.setText ("Drive", juce::dontSendNotification);
+    driveLabel.setJustificationType (juce::Justification::centred);
+    addAndMakeVisible (driveLabel);
+    addAndMakeVisible (driveSlider);
+
+    levelLabel.setText ("Level", juce::dontSendNotification);
+    levelLabel.setJustificationType (juce::Justification::centred);
+    addAndMakeVisible (levelLabel);
+    addAndMakeVisible (levelSlider);
+
+    dryWetLabel.setText ("Dry/Wet", juce::dontSendNotification);
+    dryWetLabel.setJustificationType (juce::Justification::centred);
+    addAndMakeVisible (dryWetLabel);
+    addAndMakeVisible (dryWetSlider);
+
+    loopModeCombo.addItemList (Params::loopModeChoices, 1);
+    addAndMakeVisible (loopModeCombo);
+
+    stockEffectCombo.addItemList (Params::stockEffectChoices, 1);
+    addAndMakeVisible (stockEffectCombo);
+
+    loopMixLabel.setText ("Loop Mix", juce::dontSendNotification);
+    loopMixLabel.setJustificationType (juce::Justification::centred);
+    addAndMakeVisible (loopMixLabel);
+    addAndMakeVisible (loopMixSlider);
+
+    browseButton.onClick = [this]
+    {
+        fileChooser = std::make_unique<juce::FileChooser> (
+            "Select a VST3 or AU plugin to host in this band's FX loop",
+            getDefaultPluginBrowseFolder());
+
+        fileChooser->launchAsync (
+            juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+            [this] (const juce::FileChooser& chooser)
+            {
+                auto file = chooser.getResult();
+                if (file != juce::File())
+                    processorRef.getBandPluginHostSlot (bandIndex).loadPluginFile (processorRef.getFormatManager(), file);
+            });
+    };
+    addAndMakeVisible (browseButton);
+
+    openEditorButton.onClick = [this]
+    {
+        auto& slot = processorRef.getBandPluginHostSlot (bandIndex);
+        auto* childEditor = slot.createChildEditorIfPossible();
+        if (childEditor == nullptr)
+            return;
+
+        auto window = std::make_unique<ChildEditorWindow> (slot.getChildName(), [this] { childWindow.reset(); });
+        window->setContentNonOwned (childEditor, true);
+        window->setResizable (true, false);
+        window->setUsingNativeTitleBar (true);
+        window->centreWithSize (childEditor->getWidth(), childEditor->getHeight());
+        window->setVisible (true);
+
+        childWindow = std::move (window);
+    };
+    addAndMakeVisible (openEditorButton);
+
+    unloadButton.onClick = [this]
+    {
+        processorRef.getBandPluginHostSlot (bandIndex).unload();
+    };
+    addAndMakeVisible (unloadButton);
+
+    loopStatusLabel.setText ("(empty)", juce::dontSendNotification);
+    loopStatusLabel.setJustificationType (juce::Justification::centred);
+    loopStatusLabel.setFont (juce::Font (juce::FontOptions (11.0f)));
+    addAndMakeVisible (loopStatusLabel);
+
+    processorRef.getBandPluginHostSlot (bandIndex).onStatusChanged = [this] (juce::String message)
+    {
+        loopStatusLabel.setText (message, juce::dontSendNotification);
+    };
+}
+
+BandStripComponent::~BandStripComponent()
+{
+    processorRef.getBandPluginHostSlot (bandIndex).onStatusChanged = nullptr;
+}
+
+void BandStripComponent::paint (juce::Graphics& g)
+{
+    VintagePedalLookAndFeel::fillPanelWithGloss (g, getLocalBounds().toFloat().reduced (2.0f), 6.0f);
+}
+
+void BandStripComponent::resized()
+{
+    auto area = getLocalBounds().reduced (6);
+
+    titleLabel.setBounds (area.removeFromTop (22));
+
+    auto muteSoloRow = area.removeFromTop (24);
+    muteButton.setBounds (muteSoloRow.removeFromLeft (muteSoloRow.getWidth() / 2));
+    soloButton.setBounds (muteSoloRow);
+
+    area.removeFromTop (4);
+    distTypeCombo.setBounds (area.removeFromTop (24));
+    area.removeFromTop (6);
+
+    auto knobRow = area.removeFromTop (70);
+    const int knobWidth = knobRow.getWidth() / 3;
+    auto layoutKnob = [] (juce::Rectangle<int> column, juce::Label& label, juce::Slider& slider)
+    {
+        label.setBounds (column.removeFromBottom (16));
+        slider.setBounds (column);
+    };
+    layoutKnob (knobRow.removeFromLeft (knobWidth), driveLabel, driveSlider);
+    layoutKnob (knobRow.removeFromLeft (knobWidth), levelLabel, levelSlider);
+    layoutKnob (knobRow, dryWetLabel, dryWetSlider);
+
+    area.removeFromTop (8);
+    loopModeCombo.setBounds (area.removeFromTop (24));
+    area.removeFromTop (4);
+    stockEffectCombo.setBounds (area.removeFromTop (24));
+    area.removeFromTop (6);
+
+    auto mixRow = area.removeFromTop (70);
+    mixRow.removeFromLeft (mixRow.getWidth() / 3);
+    auto mixColumn = mixRow.removeFromLeft (mixRow.getWidth() * 2 / 3);
+    loopMixLabel.setBounds (mixColumn.removeFromBottom (16));
+    loopMixSlider.setBounds (mixColumn);
+
+    area.removeFromTop (6);
+    browseButton.setBounds (area.removeFromTop (24));
+    area.removeFromTop (4);
+    openEditorButton.setBounds (area.removeFromTop (24));
+    area.removeFromTop (4);
+    unloadButton.setBounds (area.removeFromTop (24));
+    area.removeFromTop (4);
+    loopStatusLabel.setBounds (area.removeFromTop (28));
+}

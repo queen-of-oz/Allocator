@@ -1,0 +1,107 @@
+cmake_minimum_required(VERSION 3.22)
+
+project(MultibandFuzzSplitter VERSION 0.1.0)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+if(APPLE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "Minimum macOS deployment target")
+endif()
+
+# JUCE is expected to be checked out at <home>/JUCE on every platform --
+# %USERPROFILE% on Windows, $HOME on macOS/Linux.
+if(WIN32)
+    set(ALLOCATOR_HOME_DIR "$ENV{USERPROFILE}")
+else()
+    set(ALLOCATOR_HOME_DIR "$ENV{HOME}")
+endif()
+
+add_subdirectory("${ALLOCATOR_HOME_DIR}/JUCE" JUCE)
+
+juce_add_binary_data(AllocatorAssets
+    SOURCES
+        Assets/logo.png
+)
+
+# AU is Apple-only; Windows (and Linux) builds ship VST3 + Standalone only.
+set(ALLOCATOR_PLUGIN_ARGS
+    COMPANY_NAME "HomeStudio"
+    PLUGIN_MANUFACTURER_CODE Hmst
+    PLUGIN_CODE Mbfz
+    PRODUCT_NAME "Allocator"
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT FALSE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD TRUE
+    VST3_CATEGORIES Fx Distortion
+)
+
+if(APPLE)
+    set(ALLOCATOR_FORMATS AU VST3 Standalone)
+    list(APPEND ALLOCATOR_PLUGIN_ARGS AU_MAIN_TYPE kAudioUnitType_Effect)
+else()
+    set(ALLOCATOR_FORMATS VST3 Standalone)
+endif()
+
+juce_add_plugin(MultibandFuzzSplitter
+    ${ALLOCATOR_PLUGIN_ARGS}
+    FORMATS ${ALLOCATOR_FORMATS}
+)
+
+target_sources(MultibandFuzzSplitter
+    PRIVATE
+        Source/PluginProcessor.cpp
+        Source/Parameters/ParameterLayout.cpp
+        Source/DSP/CrossoverTree.cpp
+        Source/DSP/BandChain.cpp
+        Source/DSP/Distortion/DistortionFactory.cpp
+        Source/DSP/Distortion/TubeScreamerModel.cpp
+        Source/DSP/Distortion/FuzzFaceModel.cpp
+        Source/DSP/Distortion/BossFZ1Model.cpp
+        Source/DSP/Distortion/BigMuffModel.cpp
+        Source/DSP/FxLoop/StockEffects.cpp
+        Source/DSP/FxLoop/PluginHostSlot.cpp
+        Source/Presets/PresetManager.cpp
+        Source/GUI/MacroControlsComponent.cpp
+        Source/GUI/CrossoverEditorComponent.cpp
+        Source/GUI/BandStripComponent.cpp
+        Source/GUI/PresetBarComponent.cpp
+        Source/GUI/VintagePedalLookAndFeel.cpp
+        Source/GUI/LogoComponent.cpp
+        Source/PluginEditor.cpp
+)
+
+set(ALLOCATOR_COMPILE_DEFINITIONS
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_PLUGINHOST_VST3=1
+)
+
+if(APPLE)
+    list(APPEND ALLOCATOR_COMPILE_DEFINITIONS JUCE_PLUGINHOST_AU=1)
+endif()
+
+target_compile_definitions(MultibandFuzzSplitter
+    PUBLIC
+        ${ALLOCATOR_COMPILE_DEFINITIONS}
+)
+
+target_include_directories(MultibandFuzzSplitter
+    PRIVATE
+        libs/chowdsp_wdf/include
+)
+
+target_link_libraries(MultibandFuzzSplitter
+    PRIVATE
+        AllocatorAssets
+        juce::juce_audio_utils
+        juce::juce_dsp
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags
+)
