@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 #include "../Parameters/Params.h"
 
 class MultibandFuzzSplitterProcessor;
@@ -8,7 +9,8 @@ class MultibandFuzzSplitterProcessor;
 // One band's full control strip: mute/solo, distortion type + drive/level/
 // dry-wet, and the FX loop (mode, stock effect, loop mix, plus the
 // browse/open-editor/unload actions for a hosted third-party plugin).
-class BandStripComponent : public juce::Component
+class BandStripComponent : public juce::Component,
+                           private juce::Timer
 {
 public:
     BandStripComponent (MultibandFuzzSplitterProcessor& processor, int bandIndex);
@@ -18,6 +20,8 @@ public:
     void resized() override;
 
 private:
+    void timerCallback() override;
+
     MultibandFuzzSplitterProcessor& processorRef;
     int bandIndex;
 

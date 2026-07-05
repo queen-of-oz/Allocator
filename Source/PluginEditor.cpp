@@ -7,7 +7,7 @@ namespace
 
 MultibandFuzzSplitterEditor::MultibandFuzzSplitterEditor (MultibandFuzzSplitterProcessor& p)
     : AudioProcessorEditor (&p), processorRef (p),
-      presetBar (p), macroControls (p.apvts), crossoverEditor (p.apvts)
+      presetBar (p), macroControls (p), crossoverEditor (p.apvts)
 {
     setLookAndFeel (&lookAndFeel);
 
@@ -26,7 +26,16 @@ MultibandFuzzSplitterEditor::MultibandFuzzSplitterEditor (MultibandFuzzSplitterP
     bandStripViewport.setScrollBarsShown (false, true);
     addAndMakeVisible (bandStripViewport);
 
-    setSize (900, 840);
+    watermarkLabel.setText ("Ozma", juce::dontSendNotification);
+    watermarkLabel.setJustificationType (juce::Justification::centredRight);
+    watermarkLabel.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::italic)));
+    watermarkLabel.setColour (juce::Label::textColourId, VintagePedalLookAndFeel::cream.withAlpha (0.35f));
+    watermarkLabel.setInterceptsMouseClicks (false, false);
+    addAndMakeVisible (watermarkLabel);
+
+    addAndMakeVisible (helpKey);
+
+    setSize (900, 915);
     startTimerHz (10);
     timerCallback(); // establish initial band visibility before first paint
 }
@@ -69,7 +78,7 @@ void MultibandFuzzSplitterEditor::layoutBandStrips()
 
 void MultibandFuzzSplitterEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (getLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId));
+    VintagePedalLookAndFeel::paintBodyBackground (g, getLocalBounds().toFloat());
 }
 
 void MultibandFuzzSplitterEditor::resized()
@@ -82,7 +91,7 @@ void MultibandFuzzSplitterEditor::resized()
     presetBar.setBounds (area.removeFromTop (32));
     area.removeFromTop (8);
 
-    macroControls.setBounds (area.removeFromTop (90));
+    macroControls.setBounds (area.removeFromTop (165));
     area.removeFromTop (8);
 
     crossoverEditor.setBounds (area.removeFromTop (70));
@@ -90,4 +99,12 @@ void MultibandFuzzSplitterEditor::resized()
 
     bandStripViewport.setBounds (area);
     layoutBandStrips();
+
+    // Floats over the bottom-right corner of the whole editor, on top of
+    // whatever's beneath it (band strips or empty background).
+    watermarkLabel.setBounds (getLocalBounds().removeFromBottom (20).removeFromRight (84).reduced (4, 2));
+
+    // Floats over the bottom-left corner, mirroring the watermark's corner
+    // placement on the right.
+    helpKey.setBounds (getLocalBounds().removeFromBottom (28).removeFromLeft (28).reduced (2));
 }

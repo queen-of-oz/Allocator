@@ -66,6 +66,17 @@ namespace Params
             params.push_back (std::make_unique<juce::AudioParameterChoice> (
                 juce::ParameterID { oversamplingFactorID, 1 }, "Oversampling", oversamplingChoices, 0));
 
+            params.push_back (std::make_unique<juce::AudioParameterBool> (
+                juce::ParameterID { mainBypassID, 1 }, "Bypass", false));
+
+            params.push_back (std::make_unique<juce::AudioParameterBool> (
+                juce::ParameterID { outputLimiterEnabledID, 1 }, "Output Limiter", true));
+
+            params.push_back (std::make_unique<juce::AudioParameterFloat> (
+                juce::ParameterID { outputLimiterThresholdID, 1 }, "Limiter Ceiling",
+                floatRange (-24.0f, 0.0f), -1.0f,
+                juce::AudioParameterFloatAttributes().withLabel ("dB")));
+
             groups.push_back (makeGroup ("GLOBAL", "Global", std::move (params)));
         }
 

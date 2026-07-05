@@ -21,6 +21,27 @@ public:
     // than a flat fill.
     static void fillPanelWithGloss (juce::Graphics& g, juce::Rectangle<float> bounds, float cornerRadius);
 
+    // Fills bounds with a polished-chrome look: a multi-band light/dark
+    // vertical gradient (simulating a curved reflective surface), fine
+    // horizontal brushed-metal streaks, and a soft diagonal specular
+    // highlight band. Used for panels that should read as a metal insert
+    // rather than the body's own colour.
+    static void fillChromePanel (juce::Graphics& g, juce::Rectangle<float> bounds, float cornerRadius);
+
+    // Draws a vintage analog-meter enclosure: a black outer housing, an
+    // inset chrome bezel ring, and an inset cream dial face. Returns the
+    // face's bounds via getMeterFaceBounds() so callers can draw their own
+    // content (tick marks, labels, indicators) confined to the visible
+    // cream area rather than overlapping the housing/bezel.
+    static void fillMeterPanel (juce::Graphics& g, juce::Rectangle<float> bounds, float cornerRadius);
+    static juce::Rectangle<float> getMeterFaceBounds (juce::Rectangle<float> outerBounds);
+
+    // Paints the overall enclosure background (behind/around every panel):
+    // a soft radial "overhead light" sheen, a diagonal specular streak, and
+    // a vignette darkening the corners -- gives the main body a curved,
+    // three-dimensional read instead of a flat colour fill.
+    static void paintBodyBackground (juce::Graphics& g, juce::Rectangle<float> bounds);
+
     // cream: ivory (knob caps, text). walnut: the pedal's teal-green body/
     // panel colour. chassis: near-black, for borders/shadows/skirts. amber:
     // repurposed as the gold/brass accent (matching the footswitch plate).

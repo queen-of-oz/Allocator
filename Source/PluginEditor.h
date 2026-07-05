@@ -10,6 +10,7 @@
 #include "GUI/CrossoverEditorComponent.h"
 #include "GUI/BandStripComponent.h"
 #include "GUI/VintagePedalLookAndFeel.h"
+#include "GUI/HelpKeyComponent.h"
 #include "PluginProcessor.h"
 
 // Real custom GUI: macro controls, a draggable frequency-axis crossover
@@ -42,6 +43,10 @@ private:
     juce::Viewport bandStripViewport;
     juce::Component bandStripContainer;
     std::array<std::unique_ptr<BandStripComponent>, Params::kMaxBands> bandStrips;
+
+    juce::Label watermarkLabel;
+    HelpKeyComponent helpKey;
+    juce::TooltipWindow tooltipWindow { this };
 
     int numActiveBands = -1;
 

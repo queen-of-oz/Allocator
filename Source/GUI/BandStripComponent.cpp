@@ -49,9 +49,19 @@ BandStripComponent::BandStripComponent (MultibandFuzzSplitterProcessor& processo
       stockEffectAttachment (processor.apvts, Params::bandID (bandIndex, "stockEffect"), stockEffectCombo),
       loopMixAttachment (processor.apvts, Params::bandID (bandIndex, "loopMix"), loopMixSlider)
 {
-    titleLabel.setText ("Band " + juce::String (bandIndex + 1), juce::dontSendNotification);
+    titleLabel.setText (processorRef.getBandName (bandIndex), juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
     titleLabel.setFont (juce::Font (juce::FontOptions (16.0f, juce::Font::bold)));
+    titleLabel.setEditable (false, true, false);
+    titleLabel.onTextChange = [this]
+    {
+        auto newName = titleLabel.getText().trim();
+        if (newName.isEmpty())
+            newName = MultibandFuzzSplitterProcessor::getDefaultBandName (bandIndex);
+
+        processorRef.setBandName (bandIndex, newName);
+        titleLabel.setText (newName, juce::dontSendNotification);
+    };
     addAndMakeVisible (titleLabel);
 
     addAndMakeVisible (muteButton);
@@ -136,11 +146,26 @@ BandStripComponent::BandStripComponent (MultibandFuzzSplitterProcessor& processo
     {
         loopStatusLabel.setText (message, juce::dontSendNotification);
     };
+
+    startTimerHz (5);
 }
 
 BandStripComponent::~BandStripComponent()
 {
+    stopTimer();
     processorRef.getBandPluginHostSlot (bandIndex).onStatusChanged = nullptr;
+}
+
+void BandStripComponent::timerCallback()
+{
+    // Keeps the title in sync with externally-driven name changes (preset
+    // load, DAW session restore) without clobbering an in-progress edit.
+    if (titleLabel.isBeingEdited())
+        return;
+
+    const auto processorName = processorRef.getBandName (bandIndex);
+    if (titleLabel.getText() != processorName)
+        titleLabel.setText (processorName, juce::dontSendNotification);
 }
 
 void BandStripComponent::paint (juce::Graphics& g)
@@ -180,10 +205,12 @@ void BandStripComponent::resized()
     area.removeFromTop (6);
 
     auto mixRow = area.removeFromTop (70);
-    mixRow.removeFromLeft (mixRow.getWidth() / 3);
-    auto mixColumn = mixRow.removeFromLeft (mixRow.getWidth() * 2 / 3);
-    loopMixLabel.setBounds (mixColumn.removeFromBottom (16));
-    loopMixSlider.setBounds (mixColumn);
+    auto mixLabelRow = mixRow.removeFromBottom (16);
+    constexpr int mixControlWidth = 90;
+    loopMixLabel.setBounds (mixLabelRow.withSizeKeepingCentre (juce::jmin (mixLabelRow.getWidth(), mixControlWidth),
+                                                               mixLabelRow.getHeight()));
+    loopMixSlider.setBounds (mixRow.withSizeKeepingCentre (juce::jmin (mixRow.getWidth(), mixControlWidth),
+                                                           mixRow.getHeight()));
 
     area.removeFromTop (6);
     browseButton.setBounds (area.removeFromTop (24));

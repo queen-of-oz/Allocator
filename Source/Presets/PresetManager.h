@@ -9,6 +9,11 @@ class MultibandFuzzSplitterProcessor;
 // exercised by DAW session save/recall, including nested hosted-plugin
 // state) -- presets are just that same blob written to a named file, so
 // there's no separate, less-tested preset format to maintain.
+//
+// Factory presets (see FactoryPresets.h) are layered on top: they're listed
+// alongside user presets but aren't file-backed -- loading one just runs its
+// parameter-setting function directly, and save/delete both refuse to touch
+// a factory preset's name.
 class PresetManager
 {
 public:

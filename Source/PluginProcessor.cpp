@@ -14,6 +14,10 @@ MultibandFuzzSplitterProcessor::MultibandFuzzSplitterProcessor()
     outputGainParam = apvts.getRawParameterValue (Params::outputGainID);
     dryWetGlobalParam = apvts.getRawParameterValue (Params::dryWetGlobalID);
     oversamplingFactorParam = apvts.getRawParameterValue (Params::oversamplingFactorID);
+    bypassParam = apvts.getRawParameterValue (Params::mainBypassID);
+    bypassParameter = apvts.getParameter (Params::mainBypassID);
+    outputLimiterEnabledParam = apvts.getRawParameterValue (Params::outputLimiterEnabledID);
+    outputLimiterThresholdParam = apvts.getRawParameterValue (Params::outputLimiterThresholdID);
 
     for (int c = 0; c < Params::kMaxCrossovers; ++c)
         crossoverFreqParams[(size_t) c] = apvts.getRawParameterValue (Params::crossoverID (c, "freq"));
@@ -30,6 +34,15 @@ MultibandFuzzSplitterProcessor::MultibandFuzzSplitterProcessor()
         bandStockEffectParams[(size_t) b] = apvts.getRawParameterValue (Params::bandID (b, "stockEffect"));
         bandLoopMixParams[(size_t) b] = apvts.getRawParameterValue (Params::bandID (b, "loopMix"));
     }
+
+    // std::atomic's default constructor doesn't guarantee zero-init before
+    // C++20 -- make the scope buffers' starting state explicit.
+    for (auto& ringBuf : scopeBuffers)
+        for (auto& sample : ringBuf)
+            sample.store (0.0f, std::memory_order_relaxed);
+
+    for (auto& pos : scopeWritePos)
+        pos.store (0, std::memory_order_relaxed);
 }
 
 void MultibandFuzzSplitterProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -60,6 +73,9 @@ void MultibandFuzzSplitterProcessor::prepareToPlay (double sampleRate, int sampl
         buf.setSize ((int) spec.numChannels, samplesPerBlock);
 
     dryBuffer.setSize ((int) spec.numChannels, samplesPerBlock);
+
+    outputLimiter.prepare (spec);
+    outputLimiter.reset();
 }
 
 void MultibandFuzzSplitterProcessor::releaseResources()
@@ -80,6 +96,12 @@ bool MultibandFuzzSplitterProcessor::isBusesLayoutSupported (const BusesLayout& 
 void MultibandFuzzSplitterProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+
+    // True bypass: leave the buffer completely untouched, matching how a
+    // hardware pedal's bypass footswitch behaves (not just wet=0%, which
+    // would still apply input/output gain staging).
+    if (bypassParam->load() > 0.5f)
+        return;
 
     const int numChannels = buffer.getNumChannels();
     const int numSamples = buffer.getNumSamples();
@@ -135,6 +157,27 @@ void MultibandFuzzSplitterProcessor::processBlock (juce::AudioBuffer<float>& buf
                                  bandLoopMixParams[(size_t) b]->load());
         chain.process (bandBuffer);
 
+        // Tap this band's post-processing signal for the GUI oscilloscope --
+        // see copyScopeSnapshot() in PluginProcessor.h for why plain atomics
+        // are enough here (a decorative visual, not audio-critical).
+        {
+            auto& ringBuf = scopeBuffers[(size_t) b];
+            int writePos = scopeWritePos[(size_t) b].load (std::memory_order_relaxed);
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                float monoSample = 0.0f;
+                for (int ch = 0; ch < numChannels; ++ch)
+                    monoSample += bandBuffer.getSample (ch, i);
+                monoSample /= (float) numChannels;
+
+                ringBuf[(size_t) writePos].store (monoSample, std::memory_order_relaxed);
+                writePos = (writePos + 1) % Params::kScopeBufferSize;
+            }
+
+            scopeWritePos[(size_t) b].store (writePos, std::memory_order_relaxed);
+        }
+
         for (int ch = 0; ch < numChannels; ++ch)
             buffer.addFrom (ch, 0, bandBuffer, ch, 0, numSamples);
     }
@@ -150,6 +193,42 @@ void MultibandFuzzSplitterProcessor::processBlock (juce::AudioBuffer<float>& buf
     }
 
     buffer.applyGain (juce::Decibels::decibelsToGain (outputGainParam->load()));
+
+    // Output safety stage: detect (and remember, for the GUI's clip light)
+    // whether the signal exceeded 0dBFS *before* any limiting, since that's
+    // the useful "you were pushing too hot" signal -- then optionally run
+    // the safety limiter, then unconditionally hard-clamp to [-1,1]
+    // regardless of whether the limiter itself is enabled, so the plugin can
+    // never actually hand a DAW an inter-sample-clipping-prone signal.
+    {
+        float preLimiterPeak = 0.0f;
+        for (int ch = 0; ch < numChannels; ++ch)
+            preLimiterPeak = juce::jmax (preLimiterPeak, buffer.getMagnitude (ch, 0, numSamples));
+
+        if (preLimiterPeak > 1.0f)
+            lastClipTimeMs.store (juce::Time::getMillisecondCounter(), std::memory_order_relaxed);
+
+        if (outputLimiterEnabledParam->load() > 0.5f)
+        {
+            outputLimiter.setThreshold (outputLimiterThresholdParam->load());
+            outputLimiter.setRelease (100.0f);
+
+            juce::dsp::AudioBlock<float> block (buffer);
+            juce::dsp::ProcessContextReplacing<float> context (block);
+            outputLimiter.process (context);
+        }
+
+        for (int ch = 0; ch < numChannels; ++ch)
+            juce::FloatVectorOperations::clip (buffer.getWritePointer (ch), buffer.getReadPointer (ch),
+                                                -1.0f, 1.0f, numSamples);
+
+        outputPeakL.store (numChannels > 0 ? buffer.getMagnitude (0, 0, numSamples) : 0.0f, std::memory_order_relaxed);
+        outputPeakR.store (numChannels > 1 ? buffer.getMagnitude (1, 0, numSamples) : outputPeakL.load (std::memory_order_relaxed),
+                            std::memory_order_relaxed);
+        outputRmsL.store (numChannels > 0 ? buffer.getRMSLevel (0, 0, numSamples) : 0.0f, std::memory_order_relaxed);
+        outputRmsR.store (numChannels > 1 ? buffer.getRMSLevel (1, 0, numSamples) : outputRmsL.load (std::memory_order_relaxed),
+                           std::memory_order_relaxed);
+    }
 }
 
 juce::AudioProcessorEditor* MultibandFuzzSplitterProcessor::createEditor()
@@ -174,6 +253,11 @@ void MultibandFuzzSplitterProcessor::getStateInformation (juce::MemoryBlock& des
         }
     }
     root.appendChild (hostedPlugins, nullptr);
+
+    juce::ValueTree bandNamesTree ("BAND_NAMES");
+    for (int b = 0; b < Params::kMaxBands; ++b)
+        bandNamesTree.setProperty ("band" + juce::String (b), bandNames[(size_t) b], nullptr);
+    root.appendChild (bandNamesTree, nullptr);
 
     if (auto xml = root.createXml())
         copyXmlToBinary (*xml, destData);
@@ -202,6 +286,12 @@ void MultibandFuzzSplitterProcessor::setStateInformation (const void* data, int 
         if (bandIndex >= 0 && bandIndex < Params::kMaxBands)
             bandChains[(size_t) bandIndex].getPluginHostSlot().restoreFromState (formatManager, node);
     }
+
+    auto bandNamesTree = root.getChildWithName ("BAND_NAMES");
+    for (int b = 0; b < Params::kMaxBands; ++b)
+        bandNames[(size_t) b] = bandNamesTree.isValid()
+                                     ? bandNamesTree.getProperty ("band" + juce::String (b), getDefaultBandName (b)).toString()
+                                     : getDefaultBandName (b);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

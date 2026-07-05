@@ -226,3 +226,166 @@ void VintagePedalLookAndFeel::fillPanelWithGloss (juce::Graphics& g, juce::Recta
         drawScrew (g, bounds.getBottomRight().translated (-inset, -inset), screwRadius);
     }
 }
+
+void VintagePedalLookAndFeel::fillChromePanel (juce::Graphics& g, juce::Rectangle<float> bounds, float cornerRadius)
+{
+    juce::Path panelShape;
+    panelShape.addRoundedRectangle (bounds, cornerRadius);
+
+    juce::DropShadow (juce::Colours::black.withAlpha (0.4f), 6, { 0, 3 }).drawForPath (g, panelShape);
+
+    {
+        juce::Graphics::ScopedSaveState saveState (g);
+        g.reduceClipRegion (panelShape);
+
+        // Multi-band vertical gradient simulating a curved, polished-metal
+        // surface catching a light source from above.
+        juce::ColourGradient chrome (juce::Colour (0xfff5f5f8), bounds.getX(), bounds.getY(),
+                                     juce::Colour (0xff55555c), bounds.getX(), bounds.getBottom(), false);
+        chrome.addColour (0.16, juce::Colour (0xffffffff));
+        chrome.addColour (0.34, juce::Colour (0xff9a9aa2));
+        chrome.addColour (0.5, juce::Colour (0xffd2d2d8));
+        chrome.addColour (0.72, juce::Colour (0xff6c6c74));
+        chrome.addColour (0.86, juce::Colour (0xffbcbcc2));
+        g.setGradientFill (chrome);
+        g.fillRect (bounds);
+
+        // Fine horizontal brushed-metal streaks.
+        std::minstd_rand rng (13);
+        std::uniform_real_distribution<float> yJitter (0.0f, bounds.getHeight());
+        std::uniform_real_distribution<float> alphaJitter (0.03f, 0.1f);
+
+        constexpr int numStreaks = 60;
+        for (int i = 0; i < numStreaks; ++i)
+        {
+            const float lineY = bounds.getY() + yJitter (rng);
+            const bool darker = (i % 2) == 0;
+            g.setColour ((darker ? juce::Colours::black : juce::Colours::white).withAlpha (alphaJitter (rng)));
+            g.drawLine (bounds.getX(), lineY, bounds.getRight(), lineY, 1.0f);
+        }
+
+        // A soft diagonal specular highlight band, the hallmark of a
+        // chrome/polished-metal reflection.
+        juce::Path highlightBand;
+        highlightBand.addRectangle (-bounds.getWidth() * 0.5f, -bounds.getHeight() * 2.0f,
+                                    bounds.getWidth() * 0.22f, bounds.getHeight() * 4.0f);
+        highlightBand.applyTransform (juce::AffineTransform::rotation (-0.5f)
+                                          .translated (bounds.getCentreX() - bounds.getWidth() * 0.18f, bounds.getCentreY()));
+
+        juce::ColourGradient highlightGradient (juce::Colours::white.withAlpha (0.0f),
+                                                bounds.getX() + bounds.getWidth() * 0.15f, bounds.getY(),
+                                                juce::Colours::white.withAlpha (0.0f),
+                                                bounds.getX() + bounds.getWidth() * 0.55f, bounds.getY(), false);
+        highlightGradient.addColour (0.5, juce::Colours::white.withAlpha (0.4f));
+        g.setGradientFill (highlightGradient);
+        g.fillPath (highlightBand);
+    }
+
+    g.setColour (chassis);
+    g.drawRoundedRectangle (bounds.reduced (0.5f), cornerRadius, 1.2f);
+}
+
+juce::Rectangle<float> VintagePedalLookAndFeel::getMeterFaceBounds (juce::Rectangle<float> outerBounds)
+{
+    const float bezelInset = juce::jmin (outerBounds.getWidth(), outerBounds.getHeight()) * 0.14f;
+    auto bezelBounds = outerBounds.reduced (bezelInset);
+    const float faceInset = juce::jmin (bezelBounds.getWidth(), bezelBounds.getHeight()) * 0.1f;
+    return bezelBounds.reduced (faceInset);
+}
+
+void VintagePedalLookAndFeel::fillMeterPanel (juce::Graphics& g, juce::Rectangle<float> bounds, float cornerRadius)
+{
+    juce::Path outerShape;
+    outerShape.addRoundedRectangle (bounds, cornerRadius);
+    juce::DropShadow (juce::Colours::black.withAlpha (0.45f), 8, { 0, 4 }).drawForPath (g, outerShape);
+
+    // Black outer housing, like a classic analog meter's plastic case.
+    {
+        juce::Graphics::ScopedSaveState saveState (g);
+        g.reduceClipRegion (outerShape);
+
+        g.setColour (juce::Colour (0xff141414));
+        g.fillRect (bounds);
+
+        juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.1f), bounds.getTopLeft(),
+                                    juce::Colours::white.withAlpha (0.0f), bounds.getBottomLeft(), false);
+        g.setGradientFill (sheen);
+        g.fillRect (bounds);
+    }
+
+    g.setColour (juce::Colours::black);
+    g.drawRoundedRectangle (bounds.reduced (0.5f), cornerRadius, 1.2f);
+
+    const float bezelInset = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.14f;
+    auto bezelBounds = bounds.reduced (bezelInset);
+    const float bezelRadius = cornerRadius * 0.7f;
+
+    // Chrome bezel ring between the black housing and the dial face.
+    {
+        juce::Path bezelShape;
+        bezelShape.addRoundedRectangle (bezelBounds, bezelRadius);
+        juce::Graphics::ScopedSaveState saveState (g);
+        g.reduceClipRegion (bezelShape);
+
+        juce::ColourGradient chrome (juce::Colour (0xffeaeaee), bezelBounds.getX(), bezelBounds.getY(),
+                                     juce::Colour (0xff6a6a70), bezelBounds.getX(), bezelBounds.getBottom(), false);
+        chrome.addColour (0.3, juce::Colour (0xffffffff));
+        chrome.addColour (0.65, juce::Colour (0xff8c8c92));
+        g.setGradientFill (chrome);
+        g.fillRect (bezelBounds);
+    }
+
+    auto faceBounds = getMeterFaceBounds (bounds);
+    const float faceRadius = bezelRadius * 0.6f;
+
+    // Cream dial face with a faint vertical vignette.
+    juce::ColourGradient faceGradient (cream.brighter (0.05f), faceBounds.getCentreX(), faceBounds.getY(),
+                                       cream.darker (0.12f), faceBounds.getCentreX(), faceBounds.getBottom(), false);
+    g.setGradientFill (faceGradient);
+    g.fillRoundedRectangle (faceBounds, faceRadius);
+
+    g.setColour (chassis.withAlpha (0.6f));
+    g.drawRoundedRectangle (faceBounds, faceRadius, 1.0f);
+}
+
+void VintagePedalLookAndFeel::paintBodyBackground (juce::Graphics& g, juce::Rectangle<float> bounds)
+{
+    const auto bodyColour = walnut.darker (0.45f);
+
+    g.setColour (bodyColour);
+    g.fillRect (bounds);
+
+    // Soft radial "overhead light" sheen, as if the curved enclosure is
+    // catching light from above -- brighter in the upper-centre, fading
+    // back to the base body colour toward the edges.
+    juce::ColourGradient sheen (bodyColour.brighter (0.5f),
+                                bounds.getCentreX(), bounds.getY() + bounds.getHeight() * 0.1f,
+                                bodyColour.withAlpha (0.0f),
+                                bounds.getCentreX(), bounds.getY() + bounds.getHeight() * 0.1f, true);
+    sheen.point2 = sheen.point1.translated (bounds.getWidth() * 0.55f, 0.0f);
+    g.setGradientFill (sheen);
+    g.fillRect (bounds);
+
+    // A soft diagonal specular streak, echoing the same shine used on the
+    // panels/knobs, so the whole enclosure reads as one continuous curved
+    // surface rather than a flat backdrop behind flat panels.
+    juce::Path highlightBand;
+    highlightBand.addRectangle (-bounds.getWidth() * 0.5f, -bounds.getHeight() * 2.0f,
+                                bounds.getWidth() * 0.3f, bounds.getHeight() * 4.0f);
+    highlightBand.applyTransform (juce::AffineTransform::rotation (-0.4f)
+                                      .translated (bounds.getX() + bounds.getWidth() * 0.2f, bounds.getCentreY()));
+
+    juce::ColourGradient highlightGradient (juce::Colours::white.withAlpha (0.0f),
+                                            bounds.getX(), bounds.getY(),
+                                            juce::Colours::white.withAlpha (0.0f),
+                                            bounds.getX() + bounds.getWidth() * 0.4f, bounds.getY(), false);
+    highlightGradient.addColour (0.5, juce::Colours::white.withAlpha (0.06f));
+    g.setGradientFill (highlightGradient);
+    g.fillPath (highlightBand);
+
+    // Vignette: darken the corners slightly for depth.
+    juce::ColourGradient vignette (juce::Colours::transparentBlack, bounds.getCentreX(), bounds.getCentreY(),
+                                   juce::Colours::black.withAlpha (0.35f), bounds.getX(), bounds.getY(), true);
+    g.setGradientFill (vignette);
+    g.fillRect (bounds);
+}

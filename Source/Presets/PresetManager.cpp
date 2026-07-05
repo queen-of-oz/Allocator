@@ -1,4 +1,5 @@
 #include "PresetManager.h"
+#include "FactoryPresets.h"
 #include "../PluginProcessor.h"
 
 PresetManager::PresetManager (MultibandFuzzSplitterProcessor& processor)
@@ -23,16 +24,26 @@ juce::StringArray PresetManager::getPresetNames() const
 {
     juce::StringArray names;
 
+    for (const auto& preset : FactoryPresets::getAll())
+        names.add (preset.name);
+
+    juce::StringArray userNames;
     for (const auto& file : getPresetsFolder().findChildFiles (juce::File::findFiles, false,
                                                                 juce::String ("*") + presetFileExtension))
-        names.add (file.getFileNameWithoutExtension());
+        userNames.add (file.getFileNameWithoutExtension());
 
-    names.sort (true);
+    userNames.sort (true);
+    names.addArray (userNames);
     return names;
 }
 
 void PresetManager::savePreset (const juce::String& name)
 {
+    // Factory preset names are reserved -- refuse rather than silently
+    // shadowing or overwriting a bundled starter preset.
+    if (FactoryPresets::isFactoryPresetName (name))
+        return;
+
     auto folder = getPresetsFolder();
     folder.createDirectory();
 
@@ -44,6 +55,15 @@ void PresetManager::savePreset (const juce::String& name)
 
 bool PresetManager::loadPreset (const juce::String& name)
 {
+    for (const auto& preset : FactoryPresets::getAll())
+    {
+        if (preset.name == name)
+        {
+            preset.apply (processorRef);
+            return true;
+        }
+    }
+
     auto file = getPresetFile (name);
     if (! file.existsAsFile())
         return false;
@@ -58,5 +78,8 @@ bool PresetManager::loadPreset (const juce::String& name)
 
 void PresetManager::deletePreset (const juce::String& name)
 {
+    if (FactoryPresets::isFactoryPresetName (name))
+        return;
+
     getPresetFile (name).deleteFile();
 }

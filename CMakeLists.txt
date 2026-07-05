@@ -30,6 +30,7 @@ set(ALLOCATOR_PLUGIN_ARGS
     PLUGIN_MANUFACTURER_CODE Hmst
     PLUGIN_CODE Mbfz
     PRODUCT_NAME "Allocator"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Assets/icon.png"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
@@ -65,12 +66,17 @@ target_sources(MultibandFuzzSplitter
         Source/DSP/FxLoop/StockEffects.cpp
         Source/DSP/FxLoop/PluginHostSlot.cpp
         Source/Presets/PresetManager.cpp
+        Source/Presets/FactoryPresets.cpp
         Source/GUI/MacroControlsComponent.cpp
+        Source/GUI/OscilloscopeComponent.cpp
+        Source/GUI/OutputMeterComponent.cpp
         Source/GUI/CrossoverEditorComponent.cpp
         Source/GUI/BandStripComponent.cpp
         Source/GUI/PresetBarComponent.cpp
         Source/GUI/VintagePedalLookAndFeel.cpp
         Source/GUI/LogoComponent.cpp
+        Source/GUI/BypassLedComponent.cpp
+        Source/GUI/HelpKeyComponent.cpp
         Source/PluginEditor.cpp
 )
 
