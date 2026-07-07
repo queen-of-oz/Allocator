@@ -7,7 +7,13 @@ on:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    # Pinned to the windows-2022 image specifically (rather than
+    # windows-latest) -- CMake's Visual Studio generator failed with
+    # "could not find any instance of Visual Studio" on whatever image
+    # windows-latest currently points to, since GitHub periodically moves
+    # that label to newer images that don't necessarily still have VS 2022
+    # pre-registered.
+    runs-on: windows-2022
 
     steps:
       - name: Checkout project
