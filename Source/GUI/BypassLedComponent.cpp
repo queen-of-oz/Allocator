@@ -6,6 +6,7 @@ BypassLedComponent::BypassLedComponent (juce::AudioProcessorValueTreeState& apvt
     : apvts (apvtsIn)
 {
     engaged = apvts.getRawParameterValue (Params::mainBypassID)->load() <= 0.5f;
+    setTooltip ("Bypass");
     startTimerHz (15);
 }
 

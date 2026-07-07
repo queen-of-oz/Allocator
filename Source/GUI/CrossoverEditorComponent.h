@@ -8,7 +8,9 @@
 // 20Hz-20kHz). Polls numActiveBands at a low rate rather than wiring a
 // parameter listener, since band count changes rarely and this keeps the
 // component simple.
-class CrossoverEditorComponent : public juce::Component, private juce::Timer
+class CrossoverEditorComponent : public juce::Component,
+                                  public juce::SettableTooltipClient,
+                                  private juce::Timer
 {
 public:
     explicit CrossoverEditorComponent (juce::AudioProcessorValueTreeState& apvtsIn);

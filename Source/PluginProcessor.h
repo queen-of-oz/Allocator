@@ -2,11 +2,17 @@
 
 #include <array>
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_dsp/juce_dsp.h>
 #include "Parameters/Params.h"
 #include "Parameters/ParameterLayout.h"
 #include "DSP/CrossoverTree.h"
 #include "DSP/BandChain.h"
+#include "DSP/LizardKingEffect.h"
+#include "DSP/CleanGuitarSynth.h"
+#include "DSP/SampledGuitarSynth.h"
+#include "DSP/OrganSynth.h"
+#include "DSP/AcousticGuitarSynth.h"
 #include "DSP/FxLoop/PluginHostSlot.h"
 #include "Presets/PresetManager.h"
 
@@ -25,7 +31,13 @@ public:
     bool hasEditor() const override { return true; }
 
     const juce::String getName() const override { return JucePlugin_Name; }
-    bool acceptsMidi() const override { return false; }
+    // Accepts MIDI to drive the built-in practice guitar tone (see
+    // DSP/SampledGuitarSynth.h on macOS -- Apple's own sampled GM synth set
+    // to Electric Guitar (clean); DSP/CleanGuitarSynth.h elsewhere, a
+    // portable synthesised fallback) -- still primarily an audio effect
+    // (real audio input/output for guitar/etc.), just one that can also
+    // make its own sound so you can practice through it without a DAW.
+    bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
 
@@ -94,6 +106,35 @@ public:
         clipped = (juce::Time::getMillisecondCounter() - lastClipTimeMs.load (std::memory_order_relaxed)) < kClipHoldMs;
     }
 
+    // Same idea as getOutputMeterLevels(), but for the raw input signal
+    // (post input-gain, pre noise-gate/crossover) -- a second, purely
+    // informational VU-style meter for gain-staging the input, distinct
+    // from the output meter's post-limiter reading.
+    void getInputMeterLevels (float& peakL, float& peakR, float& rmsL, float& rmsR, bool& clipped) const
+    {
+        peakL = inputPeakL.load (std::memory_order_relaxed);
+        peakR = inputPeakR.load (std::memory_order_relaxed);
+        rmsL = inputRmsL.load (std::memory_order_relaxed);
+        rmsR = inputRmsR.load (std::memory_order_relaxed);
+        clipped = (juce::Time::getMillisecondCounter() - lastInputClipTimeMs.load (std::memory_order_relaxed)) < kClipHoldMs;
+    }
+
+    // Hidden Easter-egg toggle, engaged by a secret click on the gator logo
+    // (see GatorLogoComponent/PluginEditor) -- deliberately *not* an
+    // AudioProcessorParameter, so it never shows up in the host's automation
+    // lane list or "Show All Tips" reference, matching the "hidden" framing.
+    // Not persisted through getStateInformation either, so it resets to off
+    // each time the plugin loads -- it's meant to be rediscovered, not a
+    // serious setting.
+    bool isLizardKingModeEnabled() const { return lizardKingModeEnabled.load (std::memory_order_relaxed); }
+    void setLizardKingModeEnabled (bool enabled) { lizardKingModeEnabled.store (enabled, std::memory_order_relaxed); }
+
+    // Backs the editor's on-screen/computer-keyboard piano widget -- clicks
+    // and computer-keyboard presses on that widget call noteOn/noteOff on
+    // this state object; processBlock merges that into the real incoming
+    // MIDI buffer each block (see PluginEditor's pianoKeyboard).
+    juce::MidiKeyboardState& getKeyboardState() { return keyboardState; }
+
 private:
     juce::AudioPluginFormatManager formatManager;
     PresetManager presetManager { *this };
@@ -120,6 +161,19 @@ private:
     juce::AudioProcessorParameter* bypassParameter = nullptr;
     std::atomic<float>* outputLimiterEnabledParam = nullptr;
     std::atomic<float>* outputLimiterThresholdParam = nullptr;
+    std::atomic<float>* noiseGateEnabledParam = nullptr;
+    std::atomic<float>* practiceGuitarBassParam = nullptr;
+    std::atomic<float>* practiceGuitarMidParam = nullptr;
+    std::atomic<float>* practiceGuitarTrebleParam = nullptr;
+    std::atomic<float>* practiceGuitarToneParam = nullptr;
+
+    // Input noise gate: fixed -10dB threshold, on/off toggle only (see
+    // Params::kNoiseGateThresholdDb). Applied to the raw input signal before
+    // the dry copy and crossover split, so gated silence carries through the
+    // whole signal path rather than each band needing its own detector.
+    // envelope/gain hold exponential-smoothing state across process blocks.
+    float noiseGateEnvelope = 0.0f;
+    float noiseGateGain = 1.0f;
 
     std::array<std::atomic<float>*, Params::kMaxCrossovers> crossoverFreqParams {};
     std::array<std::atomic<float>*, Params::kMaxBands> bandMuteParams {};
@@ -144,6 +198,43 @@ private:
     std::atomic<float> outputPeakL { 0.0f }, outputPeakR { 0.0f };
     std::atomic<float> outputRmsL { 0.0f }, outputRmsR { 0.0f };
     std::atomic<juce::uint32> lastClipTimeMs { 0 };
+
+    // Input VU meter feed -- see getInputMeterLevels() above.
+    std::atomic<float> inputPeakL { 0.0f }, inputPeakR { 0.0f };
+    std::atomic<float> inputRmsL { 0.0f }, inputRmsR { 0.0f };
+    std::atomic<juce::uint32> lastInputClipTimeMs { 0 };
+
+    // Hidden Easter-egg effect -- see isLizardKingModeEnabled() above.
+    LizardKingEffect lizardKingEffect;
+    std::atomic<bool> lizardKingModeEnabled { false };
+
+    // Practice guitar tone -- see getKeyboardState() above. Apple's own
+    // sampled GM synth on macOS (genuine sampled audio, no files needed);
+    // the portable synthesised Karplus-Strong voice everywhere else, so
+    // non-Mac builds (Windows/Linux) still have a working practice tone.
+    // This is the "Electric Guitar" option of the practice-tone selector
+    // (see practiceGuitarToneParam/Params::practiceGuitarToneChoices) --
+    // Organ and Acoustic Guitar are separate synths below, dispatched to by
+    // choice in processBlock, since (confirmed via direct testing) Apple's
+    // AUMIDISynth doesn't actually respond to MIDI Program Change when
+    // driven this way, so a single shared instance can't switch instruments.
+#if JUCE_MAC
+    SampledGuitarSynth practiceGuitarSynth;
+#else
+    CleanGuitarSynth practiceGuitarSynth;
+#endif
+    OrganSynth practiceOrganSynth;
+    AcousticGuitarSynth practiceAcousticGuitarSynth;
+    juce::MidiKeyboardState keyboardState;
+
+    // Rendered into this scratch buffer first, not the real input buffer
+    // directly -- that buffer may already hold real input audio, and the
+    // Bass/Mid/Treble tone controls (see practiceGuitarBassParam/MidParam/
+    // TrebleParam above) must only ever shape the practice tone's own signal.
+    juce::AudioBuffer<float> practiceToneBuffer;
+    std::array<juce::dsp::IIR::Filter<float>, 2> practiceGuitarBassFilter;
+    std::array<juce::dsp::IIR::Filter<float>, 2> practiceGuitarMidFilter;
+    std::array<juce::dsp::IIR::Filter<float>, 2> practiceGuitarTrebleFilter;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MultibandFuzzSplitterProcessor)
 };

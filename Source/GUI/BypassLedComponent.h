@@ -9,7 +9,9 @@
 // is also wired into the host's own bypass mechanism (see
 // PluginProcessor::getBypassParameter), so the LED stays in sync with the
 // DAW's own bypass button too.
-class BypassLedComponent : public juce::Component, private juce::Timer
+class BypassLedComponent : public juce::Component,
+                            public juce::SettableTooltipClient,
+                            private juce::Timer
 {
 public:
     explicit BypassLedComponent (juce::AudioProcessorValueTreeState& apvtsIn);

@@ -9,6 +9,7 @@ CrossoverEditorComponent::CrossoverEditorComponent (juce::AudioProcessorValueTre
     for (int c = 0; c < Params::kMaxCrossovers; ++c)
         lastKnownFreqs[(size_t) c] = apvts.getRawParameterValue (Params::crossoverID (c, "freq"))->load();
 
+    setTooltip ("Crossover");
     startTimerHz (15);
 }
 

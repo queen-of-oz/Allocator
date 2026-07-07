@@ -16,6 +16,7 @@ OutputMeterComponent::OutputMeterComponent (MultibandFuzzSplitterProcessor& proc
     : processorRef (processor)
 {
     limiterEnabled = processorRef.apvts.getRawParameterValue (Params::outputLimiterEnabledID)->load() > 0.5f;
+    setTooltip ("Limiter");
     startTimerHz (20);
 }
 

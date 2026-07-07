@@ -22,6 +22,7 @@ OscilloscopeComponent::OscilloscopeComponent (MultibandFuzzSplitterProcessor& pr
     for (auto& snap : snapshots)
         snap.fill (0.0f);
 
+    setTooltip ("Scope");
     startTimerHz (30);
 }
 

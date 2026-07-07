@@ -12,6 +12,7 @@ class MultibandFuzzSplitterProcessor;
 // audible. Polls MultibandFuzzSplitterProcessor::copyScopeSnapshot() at a
 // modest rate -- this is a decorative visual, not a measurement tool.
 class OscilloscopeComponent : public juce::Component,
+                               public juce::SettableTooltipClient,
                                private juce::Timer
 {
 public:

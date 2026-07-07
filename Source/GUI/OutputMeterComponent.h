@@ -5,12 +5,13 @@
 
 class MultibandFuzzSplitterProcessor;
 
-// Sits beneath the Output knob: a clickable "Limiter" label (toggles the
+// Sits beneath the Bands control: a clickable "Limiter" label (toggles the
 // output safety limiter on/off, polling to stay in sync with host-driven
 // changes -- same idiom as BypassLedComponent), two thin L/R peak+RMS bars,
 // and a clip indicator that lights when the pre-limiter signal has recently
 // exceeded 0dBFS.
 class OutputMeterComponent : public juce::Component,
+                              public juce::SettableTooltipClient,
                               private juce::Timer
 {
 public:

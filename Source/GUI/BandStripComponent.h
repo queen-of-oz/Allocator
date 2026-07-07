@@ -29,6 +29,7 @@ private:
     juce::ToggleButton muteButton { "Mute" };
     juce::ToggleButton soloButton { "Solo" };
 
+    juce::Label distTypeLabel;
     juce::ComboBox distTypeCombo;
 
     juce::Label driveLabel;
@@ -38,7 +39,9 @@ private:
     juce::Label dryWetLabel;
     juce::Slider dryWetSlider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };
 
+    juce::Label loopModeLabel;
     juce::ComboBox loopModeCombo;
+    juce::Label stockEffectLabel;
     juce::ComboBox stockEffectCombo;
     juce::Label loopMixLabel;
     juce::Slider loopMixSlider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };

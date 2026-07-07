@@ -15,8 +15,10 @@ namespace
 
 MacroControlsComponent::MacroControlsComponent (MultibandFuzzSplitterProcessor& processor)
     : outputMeter (processor),
+      inputMeter (processor),
       oscilloscope (processor),
       bypassLed (processor.apvts),
+      noiseGateToggle (processor.apvts),
       numBandsAttachment (processor.apvts, Params::numActiveBandsID, numBands.slider),
       inputGainAttachment (processor.apvts, Params::inputGainID, inputGain.slider),
       outputGainAttachment (processor.apvts, Params::outputGainID, outputGain.slider),
@@ -25,11 +27,18 @@ MacroControlsComponent::MacroControlsComponent (MultibandFuzzSplitterProcessor& 
 {
     numBands.slider.setSliderStyle (juce::Slider::IncDecButtons);
     numBands.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 20);
+    numBands.slider.setTooltip ("Bands");
     setupLabeledControl (*this, numBands.label, numBands.slider, "Bands");
 
+    inputGain.slider.setTooltip ("Input");
     setupLabeledControl (*this, inputGain.label, inputGain.slider, "Input");
+
+    outputGain.slider.setTooltip ("Output");
     setupLabeledControl (*this, outputGain.label, outputGain.slider, "Output");
     addAndMakeVisible (outputMeter);
+    addAndMakeVisible (inputMeter);
+
+    dryWet.slider.setTooltip ("Dry/Wet");
     setupLabeledControl (*this, dryWet.label, dryWet.slider, "Dry/Wet");
 
     oversamplingLabel.setText ("Oversampling", juce::dontSendNotification);
@@ -37,6 +46,7 @@ MacroControlsComponent::MacroControlsComponent (MultibandFuzzSplitterProcessor& 
     addAndMakeVisible (oversamplingLabel);
 
     oversamplingCombo.addItemList (Params::oversamplingChoices, 1);
+    oversamplingCombo.setTooltip ("Oversampling");
     addAndMakeVisible (oversamplingCombo);
     addAndMakeVisible (oscilloscope);
 
@@ -44,6 +54,13 @@ MacroControlsComponent::MacroControlsComponent (MultibandFuzzSplitterProcessor& 
     bypassLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (bypassLabel);
     addAndMakeVisible (bypassLed);
+
+    noiseGateLabel.setText ("Noise Gate", juce::dontSendNotification);
+    noiseGateLabel.setJustificationType (juce::Justification::centred);
+    noiseGateLabel.setFont (juce::Font (juce::FontOptions (11.0f)));
+    noiseGateLabel.setColour (juce::Label::textColourId, VintagePedalLookAndFeel::cream.withAlpha (0.45f));
+    addAndMakeVisible (noiseGateLabel);
+    addAndMakeVisible (noiseGateToggle);
 }
 
 void MacroControlsComponent::paint (juce::Graphics& g)
@@ -62,15 +79,21 @@ void MacroControlsComponent::resized()
         control.setBounds (column.withSizeKeepingCentre (column.getWidth(), controlHeight));
     };
 
-    layoutColumn (area.removeFromLeft (columnWidth), numBands.label, numBands.slider, 40);
+    auto numBandsColumn = area.removeFromLeft (columnWidth);
+    numBandsColumn.removeFromLeft (8); // nudges Bands/Limiter/VU slightly right within their column
+    numBands.label.setBounds (numBandsColumn.removeFromTop (18));
+    numBands.slider.setBounds (numBandsColumn.removeFromTop (40));
+    numBandsColumn.removeFromTop (14);
+
+    // outputMeter's own content is a fixed ~44px (label + 2 bars); giving it
+    // only that much (rather than the whole rest of the column, as before)
+    // leaves the remaining space for a second meter beneath it.
+    outputMeter.setBounds (numBandsColumn.removeFromTop (44).reduced (6, 0));
+    numBandsColumn.removeFromTop (4);
+    inputMeter.setBounds (numBandsColumn.reduced (6, 0));
+
     layoutColumn (area.removeFromLeft (columnWidth), inputGain.label, inputGain.slider, 80);
-
-    auto outputColumn = area.removeFromLeft (columnWidth);
-    outputGain.label.setBounds (outputColumn.removeFromTop (18));
-    outputGain.slider.setBounds (outputColumn.removeFromTop (80));
-    outputColumn.removeFromTop (4);
-    outputMeter.setBounds (outputColumn.reduced (6, 0));
-
+    layoutColumn (area.removeFromLeft (columnWidth), outputGain.label, outputGain.slider, 80);
     layoutColumn (area.removeFromLeft (columnWidth), dryWet.label, dryWet.slider, 80);
 
     auto oversamplingColumn = area.removeFromLeft (columnWidth);
@@ -79,5 +102,16 @@ void MacroControlsComponent::resized()
     oversamplingColumn.removeFromTop (6);
     oscilloscope.setBounds (oversamplingColumn.reduced (2, 0));
 
-    layoutColumn (area, bypassLabel, bypassLed, 36);
+    auto bypassColumn = area;
+    bypassLabel.setBounds (bypassColumn.removeFromTop (18));
+
+    // Bypass keeps the same vertically-centred position every other macro
+    // column's control has (matching Input/Output/Dry-Wet) -- the gate
+    // toggle below doesn't shift it, it just claims the column's own
+    // remaining bottom space instead.
+    bypassLed.setBounds (bypassColumn.withSizeKeepingCentre (36, 36));
+
+    auto gateArea = bypassColumn.removeFromBottom (34);
+    noiseGateLabel.setBounds (gateArea.removeFromTop (14));
+    noiseGateToggle.setBounds (gateArea.withSizeKeepingCentre (40, 20));
 }

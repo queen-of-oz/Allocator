@@ -39,18 +39,43 @@ public:
     // Paints the overall enclosure background (behind/around every panel):
     // a soft radial "overhead light" sheen, a diagonal specular streak, and
     // a vignette darkening the corners -- gives the main body a curved,
-    // three-dimensional read instead of a flat colour fill.
-    static void paintBodyBackground (juce::Graphics& g, juce::Rectangle<float> bounds);
+    // three-dimensional read instead of a flat colour fill. purpleModeAmount
+    // (0..1) crossfades the base body colour toward a deep purple -- the
+    // hidden Lizard King Easter egg's visual half, driven by PluginEditor's
+    // own fade animation rather than anything in this static-styling class.
+    static void paintBodyBackground (juce::Graphics& g, juce::Rectangle<float> bounds, float purpleModeAmount = 0.0f);
+
+    // Frames the practice keyboard in a bold red chassis, inspired by the
+    // Yamaha reface's enclosure: a vinyl-textured red surround (drop shadow,
+    // vertical gradient, fine grain/speckle texture, diagonal glare, dark
+    // bevel outline) rather than the wood-grain/walnut treatment every other
+    // panel uses -- deliberately a different material read, since the
+    // keyboard itself is meant to stand out as a distinct "instrument"
+    // element.
+    static void paintKeyboardSurround (juce::Graphics& g, juce::Rectangle<float> bounds);
 
     // cream: ivory (knob caps, text). walnut: the pedal's teal-green body/
     // panel colour. chassis: near-black, for borders/shadows/skirts. amber:
     // repurposed as the gold/brass accent (matching the footswitch plate).
+    // keyboardRed: the practice keyboard's own bold red surround colour.
     static const juce::Colour cream;
     static const juce::Colour walnut;
     static const juce::Colour chassis;
     static const juce::Colour amber;
+    static const juce::Colour keyboardRed;
 
 private:
     static void drawWoodGrain (juce::Graphics& g, juce::Rectangle<float> bounds);
     static void drawScrew (juce::Graphics& g, juce::Point<float> centre, float radius);
+
+    // Fine horizontal brushed-metal streaks (randomised light/dark hairlines),
+    // the same texture used for the chrome panels -- shared here so the main
+    // body background can read as brushed aluminium too, matching a physical
+    // anodized-aluminium pedal enclosure rather than a flat colour fill.
+    static void drawBrushedMetalStreaks (juce::Graphics& g, juce::Rectangle<float> bounds, int seed);
+
+    // A fine randomised speckle/grain (small dark and light flecks, not
+    // lines) standing in for a vinyl/tolex covering's slightly bumpy, matte
+    // surface -- used by paintKeyboardSurround.
+    static void drawVinylTexture (juce::Graphics& g, juce::Rectangle<float> bounds);
 };

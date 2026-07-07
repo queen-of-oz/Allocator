@@ -6,6 +6,7 @@ PresetBarComponent::PresetBarComponent (MultibandFuzzSplitterProcessor& processo
     : processorRef (processor)
 {
     presetNameInput.setTextToShowWhenEmpty ("Preset name...", juce::Colours::grey);
+    presetNameInput.setTooltip ("Preset name");
     addAndMakeVisible (presetNameInput);
 
     presetCombo.onChange = [this]
@@ -14,6 +15,7 @@ PresetBarComponent::PresetBarComponent (MultibandFuzzSplitterProcessor& processo
         if (name.isNotEmpty() && processorRef.getPresetManager().loadPreset (name))
             presetNameInput.setText (name, juce::dontSendNotification);
     };
+    presetCombo.setTooltip ("Presets");
     addAndMakeVisible (presetCombo);
 
     saveButton.onClick = [this]
@@ -26,6 +28,7 @@ PresetBarComponent::PresetBarComponent (MultibandFuzzSplitterProcessor& processo
         refreshPresetList();
         presetCombo.setText (name, juce::dontSendNotification);
     };
+    saveButton.setTooltip ("Save");
     addAndMakeVisible (saveButton);
 
     deleteButton.onClick = [this]
@@ -38,6 +41,7 @@ PresetBarComponent::PresetBarComponent (MultibandFuzzSplitterProcessor& processo
         refreshPresetList();
         presetNameInput.clear();
     };
+    deleteButton.setTooltip ("Delete");
     addAndMakeVisible (deleteButton);
 
     refreshPresetList();

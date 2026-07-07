@@ -3,14 +3,17 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../Parameters/Params.h"
 #include "BypassLedComponent.h"
+#include "InputMeterComponent.h"
+#include "NoiseGateToggleComponent.h"
 #include "OscilloscopeComponent.h"
 #include "OutputMeterComponent.h"
 
 class MultibandFuzzSplitterProcessor;
 
-// Global controls: band count, input/output gain (with an output safety
-// limiter + meter beneath it), dry/wet macro, oversampling (with a per-band
-// oscilloscope beneath it), and the bypass LED.
+// Global controls: band count (with an output safety limiter meter and a
+// second input VU meter stacked beneath it), input/output gain, dry/wet
+// macro, oversampling (with a per-band oscilloscope beneath it), and the
+// bypass LED (with a noise gate toggle beneath it).
 class MacroControlsComponent : public juce::Component
 {
 public:
@@ -30,6 +33,7 @@ private:
     LabeledControl inputGain;
     LabeledControl outputGain;
     OutputMeterComponent outputMeter;
+    InputMeterComponent inputMeter;
     LabeledControl dryWet;
 
     juce::Label oversamplingLabel;
@@ -38,6 +42,8 @@ private:
 
     juce::Label bypassLabel;
     BypassLedComponent bypassLed;
+    juce::Label noiseGateLabel;
+    NoiseGateToggleComponent noiseGateToggle;
 
     juce::AudioProcessorValueTreeState::SliderAttachment numBandsAttachment;
     juce::AudioProcessorValueTreeState::SliderAttachment inputGainAttachment;

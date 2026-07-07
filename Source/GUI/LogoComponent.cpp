@@ -77,10 +77,18 @@ void LogoComponent::paint (juce::Graphics& g)
 
     const auto bounds = getLocalBounds().toFloat();
 
+    // Shrinks the rendered logo to 75% of the size it would otherwise fit
+    // to within its allotted bounds (rather than shrinking that whole
+    // allotted area) -- the logo's aspect ratio is wide enough that it's
+    // normally width-constrained, using less than its full allotted height
+    // already, so resizing the row itself wouldn't reliably shrink the
+    // logo by the intended amount.
+    constexpr float sizeScale = 0.75f;
+
     const float aspect = (float) logoImage.getWidth() / (float) logoImage.getHeight();
     auto plateBounds = bounds.withSizeKeepingCentre (
-        juce::jmin (bounds.getWidth(), bounds.getHeight() * aspect),
-        juce::jmin (bounds.getHeight(), bounds.getWidth() / aspect));
+        juce::jmin (bounds.getWidth(), bounds.getHeight() * aspect) * sizeScale,
+        juce::jmin (bounds.getHeight(), bounds.getWidth() / aspect) * sizeScale);
 
     auto scaledLogo = logoImage.rescaled ((int) plateBounds.getWidth(), (int) plateBounds.getHeight(),
                                           juce::Graphics::highResamplingQuality);

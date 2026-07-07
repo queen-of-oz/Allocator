@@ -37,9 +37,12 @@ namespace Params
     {
         std::vector<std::unique_ptr<juce::AudioProcessorParameterGroup>> groups;
 
+        // Interval of 1.0 makes every float parameter (and any knob attached
+        // to it) snap to whole values as it's dragged, rather than landing
+        // on arbitrary fractional values.
         auto floatRange = [] (float lo, float hi)
         {
-            return juce::NormalisableRange<float> (lo, hi);
+            return juce::NormalisableRange<float> (lo, hi, 1.0f);
         };
 
         auto freqRange = juce::NormalisableRange<float> (20.0f, 20000.0f, 1.0f, 0.3f);
@@ -76,6 +79,28 @@ namespace Params
                 juce::ParameterID { outputLimiterThresholdID, 1 }, "Limiter Ceiling",
                 floatRange (-24.0f, 0.0f), -1.0f,
                 juce::AudioParameterFloatAttributes().withLabel ("dB")));
+
+            params.push_back (std::make_unique<juce::AudioParameterBool> (
+                juce::ParameterID { noiseGateEnabledID, 1 }, "Noise Gate", false));
+
+            params.push_back (std::make_unique<juce::AudioParameterFloat> (
+                juce::ParameterID { practiceGuitarBassID, 1 }, "Practice Guitar Bass",
+                floatRange (-12.0f, 12.0f), 0.0f,
+                juce::AudioParameterFloatAttributes().withLabel ("dB")));
+
+            params.push_back (std::make_unique<juce::AudioParameterFloat> (
+                juce::ParameterID { practiceGuitarMidID, 1 }, "Practice Guitar Mid",
+                floatRange (-12.0f, 12.0f), 0.0f,
+                juce::AudioParameterFloatAttributes().withLabel ("dB")));
+
+            params.push_back (std::make_unique<juce::AudioParameterFloat> (
+                juce::ParameterID { practiceGuitarTrebleID, 1 }, "Practice Guitar Treble",
+                floatRange (-12.0f, 12.0f), 0.0f,
+                juce::AudioParameterFloatAttributes().withLabel ("dB")));
+
+            params.push_back (std::make_unique<juce::AudioParameterChoice> (
+                juce::ParameterID { practiceGuitarToneID, 1 }, "Practice Guitar Tone",
+                practiceGuitarToneChoices, 0));
 
             groups.push_back (makeGroup ("GLOBAL", "Global", std::move (params)));
         }

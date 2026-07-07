@@ -53,6 +53,7 @@ BandStripComponent::BandStripComponent (MultibandFuzzSplitterProcessor& processo
     titleLabel.setJustificationType (juce::Justification::centred);
     titleLabel.setFont (juce::Font (juce::FontOptions (16.0f, juce::Font::bold)));
     titleLabel.setEditable (false, true, false);
+    titleLabel.setTooltip ("Band name");
     titleLabel.onTextChange = [this]
     {
         auto newName = titleLabel.getText().trim();
@@ -64,36 +65,58 @@ BandStripComponent::BandStripComponent (MultibandFuzzSplitterProcessor& processo
     };
     addAndMakeVisible (titleLabel);
 
+    muteButton.setTooltip ("Mute");
     addAndMakeVisible (muteButton);
+
+    soloButton.setTooltip ("Solo");
     addAndMakeVisible (soloButton);
 
+    auto setupDropdownNameLabel = [this] (juce::Label& label, const juce::String& text)
+    {
+        label.setText (text, juce::dontSendNotification);
+        label.setJustificationType (juce::Justification::centredLeft);
+        label.setFont (juce::Font (juce::FontOptions (11.0f)));
+        label.setColour (juce::Label::textColourId, VintagePedalLookAndFeel::cream.withAlpha (0.45f));
+        addAndMakeVisible (label);
+    };
+
+    setupDropdownNameLabel (distTypeLabel, "Distortion");
     distTypeCombo.addItemList (Params::distortionTypeChoices, 1);
+    distTypeCombo.setTooltip ("Distortion");
     addAndMakeVisible (distTypeCombo);
 
     driveLabel.setText ("Drive", juce::dontSendNotification);
     driveLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (driveLabel);
+    driveSlider.setTooltip ("Drive");
     addAndMakeVisible (driveSlider);
 
     levelLabel.setText ("Level", juce::dontSendNotification);
     levelLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (levelLabel);
+    levelSlider.setTooltip ("Level");
     addAndMakeVisible (levelSlider);
 
     dryWetLabel.setText ("Dry/Wet", juce::dontSendNotification);
     dryWetLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (dryWetLabel);
+    dryWetSlider.setTooltip ("Dry/Wet");
     addAndMakeVisible (dryWetSlider);
 
+    setupDropdownNameLabel (loopModeLabel, "Loop Mode");
     loopModeCombo.addItemList (Params::loopModeChoices, 1);
+    loopModeCombo.setTooltip ("Loop Mode");
     addAndMakeVisible (loopModeCombo);
 
+    setupDropdownNameLabel (stockEffectLabel, "Effect");
     stockEffectCombo.addItemList (Params::stockEffectChoices, 1);
+    stockEffectCombo.setTooltip ("Effect");
     addAndMakeVisible (stockEffectCombo);
 
     loopMixLabel.setText ("Loop Mix", juce::dontSendNotification);
     loopMixLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (loopMixLabel);
+    loopMixSlider.setTooltip ("Loop Mix");
     addAndMakeVisible (loopMixSlider);
 
     browseButton.onClick = [this]
@@ -111,6 +134,7 @@ BandStripComponent::BandStripComponent (MultibandFuzzSplitterProcessor& processo
                     processorRef.getBandPluginHostSlot (bandIndex).loadPluginFile (processorRef.getFormatManager(), file);
             });
     };
+    browseButton.setTooltip ("Browse");
     addAndMakeVisible (browseButton);
 
     openEditorButton.onClick = [this]
@@ -129,12 +153,14 @@ BandStripComponent::BandStripComponent (MultibandFuzzSplitterProcessor& processo
 
         childWindow = std::move (window);
     };
+    openEditorButton.setTooltip ("Open Editor");
     addAndMakeVisible (openEditorButton);
 
     unloadButton.onClick = [this]
     {
         processorRef.getBandPluginHostSlot (bandIndex).unload();
     };
+    unloadButton.setTooltip ("Unload");
     addAndMakeVisible (unloadButton);
 
     loopStatusLabel.setText ("(empty)", juce::dontSendNotification);
@@ -184,6 +210,7 @@ void BandStripComponent::resized()
     soloButton.setBounds (muteSoloRow);
 
     area.removeFromTop (4);
+    distTypeLabel.setBounds (area.removeFromTop (14));
     distTypeCombo.setBounds (area.removeFromTop (24));
     area.removeFromTop (6);
 
@@ -199,8 +226,10 @@ void BandStripComponent::resized()
     layoutKnob (knobRow, dryWetLabel, dryWetSlider);
 
     area.removeFromTop (8);
+    loopModeLabel.setBounds (area.removeFromTop (14));
     loopModeCombo.setBounds (area.removeFromTop (24));
     area.removeFromTop (4);
+    stockEffectLabel.setBounds (area.removeFromTop (14));
     stockEffectCombo.setBounds (area.removeFromTop (24));
     area.removeFromTop (6);
 
